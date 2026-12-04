@@ -70,6 +70,7 @@ export const buildRenderedArtifactCacheKey = (
   scope: CacheKeyScope,
   artifact: CacheKeyArtifact,
   options: RenderArtifactOptions = {},
+  templateFingerprint?: string,
 ): RenderedArtifactCacheKey => {
   if (typeof options.filter === 'function') {
     return {
@@ -116,6 +117,7 @@ export const buildRenderedArtifactCacheKey = (
         options.customParams?.requestHeaders,
     ),
     template: artifact.template,
+    templateFingerprint,
   })
 
   return {

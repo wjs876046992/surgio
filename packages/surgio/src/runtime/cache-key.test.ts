@@ -89,6 +89,27 @@ test('模板不同的 renderProviders 请求不会互相命中', () => {
   )
 })
 
+test('模板内容指纹参与 key：内容变了必须换 key', () => {
+  const resultOf = (fingerprint?: string): string => {
+    const result = buildRenderedArtifactCacheKey(
+      'worker',
+      artifact,
+      {},
+      fingerprint,
+    )
+    if (!result.cacheable) throw new Error('预期可缓存')
+    return result.key
+  }
+
+  const original = resultOf('fingerprint-a')
+  expect(resultOf('fingerprint-b')).not.toBe(original)
+  // 同一份指纹必须稳定命中同一个 key
+  expect(resultOf('fingerprint-a')).toBe(original)
+  // 未提供指纹时退化为旧行为，不因缺省值抖动
+  expect(resultOf(undefined)).toBe(resultOf(undefined))
+  expect(resultOf(undefined)).not.toBe(original)
+})
+
 test('format 与命名 filter 参与 key', () => {
   expect(keyOf({ format: 'clash' })).not.toBe(keyOf({ format: 'surge' }))
   expect(keyOf({ filter: 'youtubeFilter' })).not.toBe(

@@ -219,6 +219,7 @@ export const createRuntimeCore = (
       platform.cacheScope,
       artifact,
       renderOptions,
+      renderer.templateFingerprint,
     )
     if (!cacheKey.cacheable) {
       logger.debug(

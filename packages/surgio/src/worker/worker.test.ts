@@ -198,8 +198,23 @@ export default {
     expect(manifest.config).not.toHaveProperty('templateDir')
     expect(manifest.config.artifacts[0]).not.toHaveProperty('destDir')
     expect(manifest.config.artifacts[0]).not.toHaveProperty('destDirs')
-    const nodeRenderer = createNodeRenderer(path.join(directory, 'template'))
+    // 用 normalizeWorkerConfig 归一化后的 artifact（与生产 runtime 一致），
+    // 而不是 manifest.config.artifacts 的原始输入形态。
+    const artifactInputs = manifest.config.artifacts.map((input) =>
+      ArtifactValidator.parse(input),
+    )
+    const nodeRenderer = createNodeRenderer(path.join(directory, 'template'), {
+      // 与 createNodeSurgioRuntime 保持一致：内联模板（templateString）必须交给
+      // 渲染器，否则它不会进入模板指纹，Node/Worker 两端的 key 就会分叉。
+      artifacts: artifactInputs,
+    })
     const precompiledRenderer = createPrecompiledRenderer(manifest)
+    // 两个渲染器必须算出同一个模板指纹：否则同一份模板在 Node 与 Worker
+    // 上会得到不同的缓存 key，两边的缓存无法互相复用，也让排查变得莫名其妙。
+    expect(precompiledRenderer.templateFingerprint).toBe(
+      nodeRenderer.templateFingerprint,
+    )
+    expect(nodeRenderer.templateFingerprint).toMatch(/^[0-9a-f]{32}$/)
     const renderContext = {
       artifactName: 'main',
       nodeList: [{ nodeName: 'Demo' }],
@@ -210,8 +225,7 @@ export default {
         rules: { main: (rule: string) => `DOMAIN,example.com,${rule}` },
       },
     }
-    for (const input of manifest.config.artifacts) {
-      const artifact = ArtifactValidator.parse(input)
+    for (const artifact of artifactInputs) {
       expect(precompiledRenderer.renderArtifact(artifact, renderContext)).toBe(
         nodeRenderer.renderArtifact(artifact, renderContext),
       )
